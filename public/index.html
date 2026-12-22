@@ -270,12 +270,8 @@ if(/csat|средн/.test(q))return 'Средний CSAT: '+f2(mean(D.map(functi
 if(/сколько|колич/.test(q))return 'В базе '+D.length+' отзывов.';
 return 'Я могу ответить про лучший и худший филиал, CSAT, NPS и число отзывов.'}
 var hist=[],busy=false;
-function facts(){var line=function(n,x){return n+': отзывов '+x.length+', CSAT '+mean(x.map(function(r){return r.avg})).toFixed(2)+', NPS '+nps(x)+', '+CR.map(function(c,i){return c+' '+mean(x.map(function(r){return r.sc[i]})).toFixed(2)}).join(', ')};
-var grp=function(k){return D.map(function(r){return r[k]}).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(v){return line(v,D.filter(function(r){return r[k]===v}))})};
-var num=function(k){return D.map(function(r){return r[k]}).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(v){return v+' '+cnt(function(r){return r[k]===v})}).join(', ')};
-return 'SUMMARY\n'+[line('Все филиалы',D)].concat(grp('b'),grp('s'),grp('t')).join('\n')+'\nТональность: '+num('se')+'\nТемы: '+num('tp')+'\n\nREVIEWS: дата|филиал|услуга|время|скорость/вежливость/чистота/цена/решение проблем (1-5)|NPS 0-10|тональность|тема|комментарий\n'+D.map(function(r){return [r.d,r.b,r.s,r.t,r.sc.join('/'),r.n,r.se,r.tp,r.c].join('|')}).join('\n')}
 function ask(){var q=ci.value.trim();if(!q||busy)return;busy=true;ci.value='';msg(q,1);var w=msg('…');
-api('chat',{question:q,lang:L,data:facts(),history:hist}).then(function(r){w.textContent=r.text;hist.push({q:q,a:r.text});hist=hist.slice(-3)}).catch(function(e){console.warn(e);w.textContent=la(q)+' '+(L==='en'?'(AI is unavailable, this is a template answer.)':L==='kk'?'(ЖИ қолжетімсіз, бұл үлгі жауап.)':'(ИИ недоступен, это ответ по шаблону.)')}).then(function(){busy=false;cb.scrollTop=cb.scrollHeight})}
+api('chat',{question:q,lang:L,history:hist}).then(function(r){w.textContent=r.text;hist.push({q:q,a:r.text});hist=hist.slice(-3)}).catch(function(e){console.warn(e);w.textContent=la(q)+' '+(L==='en'?'(AI is unavailable, this is a template answer.)':L==='kk'?'(ЖИ қолжетімсіз, бұл үлгі жауап.)':'(ИИ недоступен, это ответ по шаблону.)')}).then(function(){busy=false;cb.scrollTop=cb.scrollHeight})}
 $('cs').addEventListener('click',ask);ci.addEventListener('keydown',function(e){if(e.key==='Enter')ask()});
 
 /* survey */
