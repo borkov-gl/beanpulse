@@ -14,14 +14,14 @@ async function post(url, headers, body) {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(12000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
   return res.json();
 }
 
 async function viaNetlify(model, useSchema, { system, contents, schema }) {
-  const generationConfig = { maxOutputTokens: 2048 };
+  const generationConfig = { maxOutputTokens: 4096 };
   if (schema && useSchema) {
     generationConfig.responseFormat = { text: { mimeType: "application/json", schema } };
   }
@@ -43,7 +43,7 @@ async function viaGroq({ system, contents }) {
     {
       model: GROQ_MODEL,
       reasoning_effort: "low",
-      max_completion_tokens: 1200,
+      max_completion_tokens: 2000,
       messages: [
         { role: "system", content: system },
         ...contents.map((c) => ({
