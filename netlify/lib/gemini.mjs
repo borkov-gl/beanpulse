@@ -1,49 +1,85 @@
-// Shared helper: sends one request to the Gemini API.
-// The key lives only in Netlify's environment variables, never in the web page.
+// Shared helper: sends one request to an AI model and returns its text.
+//
+// 1. Netlify AI Gateway. Netlify itself adds GEMINI_API_KEY and
+//    GOOGLE_GEMINI_BASE_URL to the functions, so no Google key is needed.
+//    Do NOT create those two variables yourself: that switches the gateway off.
+//    Usage is paid from the free monthly Netlify credits.
+// 2. Groq (optional backup). Used only if BEANPULSE_GROQ_KEY is set.
 
-// Each model has its own free quota, so the second one is a backup for the first.
-const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"];
+const GROQ_MODEL = "openai/gpt-oss-20b";
 
-export async function askGemini({ system, contents, schema }) {
-  const key = process.env.BEANPULSE_GEMINI_KEY;
-  if (!key) throw new Error("BEANPULSE_GEMINI_KEY is not set in Netlify");
+async function post(url, headers, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+async function viaNetlify(model, useSchema, { system, contents, schema }) {
+  const generationConfig = { maxOutputTokens: 2048 };
+  if (schema && useSchema) {
+    generationConfig.responseFormat = { text: { mimeType: "application/json", schema } };
+  }
+  const data = await post(
+    `${process.env.GOOGLE_GEMINI_BASE_URL}/v1beta/models/${model}:generateContent`,
+    { "x-goog-api-key": process.env.GEMINI_API_KEY },
+    { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig }
+  );
+  return (data.candidates?.[0]?.content?.parts || [])
+    .filter((p) => !p.thought)
+    .map((p) => p.text || "")
+    .join("");
+}
+
+async function viaGroq({ system, contents }) {
+  const data = await post(
+    "https://api.groq.com/openai/v1/chat/completions",
+    { Authorization: `Bearer ${process.env.BEANPULSE_GROQ_KEY}` },
+    {
+      model: GROQ_MODEL,
+      reasoning_effort: "low",
+      max_completion_tokens: 1200,
+      messages: [
+        { role: "system", content: system },
+        ...contents.map((c) => ({
+          role: c.role === "model" ? "assistant" : "user",
+          content: c.parts[0].text,
+        })),
+      ],
+    }
+  );
+  return data.choices?.[0]?.message?.content || "";
+}
+
+export async function askGemini(request) {
+  const attempts = [];
+  if (process.env.GOOGLE_GEMINI_BASE_URL && process.env.GEMINI_API_KEY) {
+    // The second try sends no schema, only the JSON description in the prompt.
+    GEMINI_MODELS.forEach((m, i) =>
+      attempts.push([`Netlify ${m}`, () => viaNetlify(m, i === 0, request)])
+    );
+  }
+  if (process.env.BEANPULSE_GROQ_KEY) {
+    attempts.push([`Groq ${GROQ_MODEL}`, () => viaGroq(request)]);
+  }
+  if (!attempts.length) {
+    throw new Error("No AI provider: Netlify AI Gateway is not active and BEANPULSE_GROQ_KEY is not set");
+  }
 
   let lastError;
-  for (const model of MODELS) {
-    const generationConfig = { maxOutputTokens: 2048 };
-    // The backup model gets no schema, only the JSON description in the prompt,
-    // so a problem with the schema option cannot break both attempts.
-    if (schema && model === MODELS[0]) {
-      generationConfig.responseFormat = { text: { mimeType: "application/json", schema } };
-    }
+  for (const [name, run] of attempts) {
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents,
-            generationConfig,
-          }),
-          signal: AbortSignal.timeout(10000),
-        }
-      );
-      if (!res.ok) {
-        throw new Error(`${model}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
-      }
-      const data = await res.json();
-      const text = (data.candidates?.[0]?.content?.parts || [])
-        .filter((p) => !p.thought)
-        .map((p) => p.text || "")
-        .join("")
-        .trim();
-      if (!text) throw new Error(`${model}: empty answer`);
+      const text = (await run()).trim();
+      if (!text) throw new Error("empty answer");
       return text;
     } catch (err) {
-      console.error(err.message); // visible in Netlify → Logs → Functions
-      lastError = err;
+      lastError = new Error(`${name}: ${err.message}`);
+      console.error(lastError.message); // visible in Netlify → Logs → Functions
     }
   }
   throw lastError;
