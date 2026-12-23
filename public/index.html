@@ -109,7 +109,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #dt .c-a,#dt .c-n,#dt .c-t{grid-row:4;font-weight:600;align-self:start}#dt .c-t{grid-column:3/5}#dt [data-l]::before{content:attr(data-l);display:block;font-weight:400;font-size:12px;white-space:nowrap;color:var(--mu);margin-bottom:2px}}
 .survey-form #sm:empty{display:none}
 /* Широкий экран: логотип, плеер, меню, язык и тема в одну строку */
-@media(min-width:1301px){.hd .w{flex-wrap:nowrap}.hd nav{flex-wrap:nowrap;gap:2px}.hd nav a{padding:10px 8px;white-space:nowrap}.hd .tools{flex:none}}</style>
+@media(min-width:1301px){.hd .w{flex-wrap:nowrap}.hd nav{flex-wrap:nowrap;gap:2px}.hd nav a{padding:10px 8px;white-space:nowrap}.hd .tools{flex:none}}
+/* Галерея: 6 фото ровными рядами, 3 + 3 или 2 + 2 + 2 */
+@media(min-width:561px){.bp-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:801px){.bp-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Галерея на бежевой полосе во всю ширину, цвет как у карточек */
+.bp-gallery{margin-top:56px;padding-bottom:56px;background:var(--sf);box-shadow:0 0 0 100vmax var(--sf);clip-path:inset(0 -100vmax)}.bp-gallery .bp-gallery-grid .bp-photo{border-color:transparent}@media(max-width:640px){.bp-gallery{margin-top:36px;padding-bottom:36px}}</style>
 <link rel="stylesheet" href="assets/media.css">
 </head>
 <body>
