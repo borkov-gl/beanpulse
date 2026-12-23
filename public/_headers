@@ -1,0 +1,6 @@
+/assets/*
+  Cache-Control: public, max-age=86400
+/assets/about.mp4
+  Content-Type: video/mp4
+/assets/evening-blend.mp3
+  Content-Type: audio/mpeg
